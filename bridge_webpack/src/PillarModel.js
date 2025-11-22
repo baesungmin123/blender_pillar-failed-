@@ -1,14 +1,15 @@
 import { cm1 } from './common';
 import { Stuff } from './Stuff';
+import * as CANNON from 'cannon-es';
+import { Box3, Vector3 } from 'three';
 
 export class PillarModel extends Stuff {
   constructor(info) {
     super(info);
 
     cm1.gltfLoader.load(
-      '/models/pillar4.glb', // 블렌더에서 export한 모델 경로
+      '/models/pillar4.glb',
       glb => {
-        // 🟨 그림자 설정
         glb.scene.traverse(child => {
           if (child.isMesh) {
             child.castShadow = true;
@@ -16,27 +17,43 @@ export class PillarModel extends Stuff {
           }
         });
 
-        // 🟧 모델 정보
         this.modelMesh = glb.scene;
         this.modelMesh.position.set(this.x, this.y, this.z);
 
-        // 🟩 기둥이 붕 뜨지 않도록 살짝 내림 (기둥 높이에 맞춰 보정)
-        this.modelMesh.position.y -= 5.5; // 높이 조정 (필요시 ±0.5 단위로 조절)
+        const modelOffset = 0.5;
+        this.modelMesh.position.y += modelOffset;
 
-        // 🟦 회전 및 크기 조정
-        this.modelMesh.rotation.set(
-          this.rotationX,
-          this.rotationY,
-          this.rotationZ
-        );
-        this.modelMesh.scale.set(1, 1, 1); // 크기 비율 조정 (필요시 수정 가능)
-
-        // 🟪 씬에 추가
         cm1.scene.add(this.modelMesh);
 
-        // 🟥 Cannon 물리엔진용 바디 생성
-        this.setCannonBody();
+        const physicsOffset = modelOffset - 0.5;
+
+        this.addPhysicsBox(physicsOffset);
       }
     );
+  }
+
+  addPhysicsBox(offsetY = 0) {
+    const bbox = new Box3().setFromObject(this.modelMesh);
+
+    const size = new Vector3();
+    bbox.getSize(size);
+
+    const center = new Vector3();
+    bbox.getCenter(center);
+
+    const shape = new CANNON.Box(
+      new CANNON.Vec3(size.x / 2, size.y / 2, size.z / 2)
+    );
+
+    this.cannonBody = new CANNON.Body({
+      mass: 0,
+      shape,
+      material: cm1.defaultMaterial,
+    });
+
+    // Cannon body 위치 조정
+    this.cannonBody.position.set(center.x, center.y + offsetY, center.z);
+
+    cm1.world.addBody(this.cannonBody);
   }
 }

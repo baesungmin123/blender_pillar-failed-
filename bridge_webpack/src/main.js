@@ -9,7 +9,8 @@ import { Bar } from './Bar';
 import { SideLight } from './SideLight';
 import { Glass } from './Glass';
 import { Player } from './Player';
-import { PillarModel } from './PillarModel'; // 블렌더 기둥용 클래스 추가
+import { PillarModel } from './PillarModel';
+import { showClearModal } from './ui/modal';
 
 // ----- 주제: The Bridge 게임 만들기 -----
 
@@ -24,7 +25,12 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 cm1.scene.background = new THREE.Color(cm2.backgroundColor);
 
 // Camera
-const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+const camera = new THREE.PerspectiveCamera(
+  75,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  1000
+);
 const camera2 = camera.clone();
 
 camera.position.set(-4, 19, 14);
@@ -56,9 +62,21 @@ controls.enableDamping = true;
 
 // 물리 엔진
 cm1.world.gravity.set(0, -10, 0);
-const defaultContactMaterial = new CANNON.ContactMaterial(cm1.defaultMaterial, cm1.defaultMaterial, { friction: 0.3, restitution: 0.2 });
-const glassDefaultContactMaterial = new CANNON.ContactMaterial(cm1.glassMaterial, cm1.defaultMaterial, { friction: 1, restitution: 0 });
-const playerGlassContactMaterial = new CANNON.ContactMaterial(cm1.playerMaterial, cm1.glassMaterial, { friction: 1, restitution: 0 });
+const defaultContactMaterial = new CANNON.ContactMaterial(
+  cm1.defaultMaterial,
+  cm1.defaultMaterial,
+  { friction: 0.3, restitution: 0.2 }
+);
+const glassDefaultContactMaterial = new CANNON.ContactMaterial(
+  cm1.glassMaterial,
+  cm1.defaultMaterial,
+  { friction: 1, restitution: 0 }
+);
+const playerGlassContactMaterial = new CANNON.ContactMaterial(
+  cm1.playerMaterial,
+  cm1.glassMaterial,
+  { friction: 1, restitution: 0 }
+);
 cm1.world.defaultContactMaterial = defaultContactMaterial;
 cm1.world.addContactMaterial(glassDefaultContactMaterial);
 cm1.world.addContactMaterial(playerGlassContactMaterial);
@@ -71,19 +89,19 @@ const objects = [];
 // 바닥
 const floor = new Floor({ name: 'floor' });
 
+// 기둥 (블렌더 GLB 모델)
 const pillar1 = new PillarModel({
-	name: 'pillar',
-	x: 0,
-	y: 0, // 블렌더 모델은 자체적으로 높이 보정됨
-	z: -glassUnitSize * 12 - glassUnitSize / 2
-  });
-  const pillar2 = new PillarModel({
-	name: 'pillar',
-	x: 0,
-	y: 0,
-	z: glassUnitSize * 12 + glassUnitSize / 2
-  });
-  
+  name: 'pillar',
+  x: 1,
+  y: 0,
+  z: -glassUnitSize * 11,
+});
+const pillar2 = new PillarModel({
+  name: 'pillar',
+  x: 1,
+  y: 0,
+  z: glassUnitSize * 13,
+});
 objects.push(pillar1, pillar2);
 
 // 바
@@ -94,10 +112,22 @@ const bar4 = new Bar({ name: 'bar', x: 1.6, y: 10.3, z: 0 });
 
 const sideLights = [];
 for (let i = 0; i < 49; i++) {
-  sideLights.push(new SideLight({ name: 'sideLight', container: bar1.mesh, z: i * 0.5 - glassUnitSize * 10 }));
+  sideLights.push(
+    new SideLight({
+      name: 'sideLight',
+      container: bar1.mesh,
+      z: i * 0.5 - glassUnitSize * 10,
+    })
+  );
 }
 for (let i = 0; i < 49; i++) {
-  sideLights.push(new SideLight({ name: 'sideLight', container: bar4.mesh, z: i * 0.5 - glassUnitSize * 10 }));
+  sideLights.push(
+    new SideLight({
+      name: 'sideLight',
+      container: bar4.mesh,
+      z: i * 0.5 - glassUnitSize * 10,
+    })
+  );
 }
 
 // 유리판
@@ -149,7 +179,8 @@ const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
 function checkIntersects() {
   raycaster.setFromCamera(mouse, camera);
-  const intersects = raycaster.intersectObjects(cm1.scene.children);
+  // 중첩 오브젝트까지 체크하려면 true 추가
+  const intersects = raycaster.intersectObjects(cm1.scene.children, true);
   for (const item of intersects) {
     checkClickedObject(item.object);
     break;
@@ -189,7 +220,11 @@ function checkClickedObject(mesh) {
 
       setTimeout(() => (jumping = false), 1000);
 
-      gsap.to(player.cannonBody.position, { duration: 1, x: mesh.position.x, z: glassZ[cm2.step - 1] });
+      gsap.to(player.cannonBody.position, {
+        duration: 1,
+        x: mesh.position.x,
+        z: glassZ[cm2.step - 1],
+      });
       gsap.to(player.cannonBody.position, { duration: 0.4, y: 12 });
 
       if (cm2.step === numberOfGlass && mesh.type === 'strong') {
@@ -219,9 +254,10 @@ function draw() {
         if (item.modelMesh) {
           item.modelMesh.position.copy(item.cannonBody.position);
           if (fail) item.modelMesh.quaternion.copy(item.cannonBody.quaternion);
+          item.modelMesh.position.y += 0.15;
         }
-        item.modelMesh.position.y += 0.15;
-      } else {
+      } else if (item.name !== 'pillar') {
+        // ⚠ pillar(GLB 기둥)는 Three 위치를 유지해야 하므로 제외
         item.mesh?.position.copy(item.cannonBody.position);
         item.mesh?.quaternion.copy(item.cannonBody.quaternion);
         item.modelMesh?.position.copy(item.cannonBody.position);
@@ -238,6 +274,11 @@ function draw() {
     camera2.position.z = player.cannonBody.position.z;
   }
   window.requestAnimationFrame(draw);
+
+  if (!cm2.cleared){
+    cm2.cleared = true;
+    showClearModal();
+  }
 }
 
 // 이벤트
